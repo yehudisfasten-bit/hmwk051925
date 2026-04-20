@@ -1,0 +1,64 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace hmwk051926.Web;
+
+public class Program
+{
+    public static void Main(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+
+        builder.Services.AddControllersWithViews();
+
+        // Register EF Core DbContext using the connection string from appsettings
+        builder.Services.AddDbContext<hmwk051926.Data.PeopleDataContext>(options =>
+            options.UseSqlServer(builder.Configuration.GetConnectionString("ConStr")));
+
+        var app = builder.Build();
+
+        // Apply pending EF Core migrations at startup (ensures DB schema/data changes run)
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<hmwk051926.Data.PeopleDataContext>();
+            db.Database.Migrate();
+        }
+
+        if (!app.Environment.IsDevelopment())
+        {
+            app.UseHsts();
+        }
+
+        //app.UseHttpsRedirection();
+        app.UseStaticFiles();
+        if (app.Environment.IsDevelopment())
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "npm",
+                Arguments = "run dev",
+                WorkingDirectory = Path.Combine(Directory.GetCurrentDirectory(), "ClientApp"),
+                UseShellExecute = true
+            };
+        
+            var spaProcess = System.Diagnostics.Process.Start(psi);
+            app.Lifetime.ApplicationStopping.Register(() =>
+            {
+                if (spaProcess is { HasExited: false })
+                {
+                    spaProcess.Kill(true);
+                }
+            });
+        }
+        app.UseRouting();
+
+
+        app.MapControllerRoute(
+            name: "default",
+            pattern: "{controller}/{action=Index}/{id?}");
+
+        app.MapFallbackToFile("index.html");
+
+        app.Run();
+    }
+}
